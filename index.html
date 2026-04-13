@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RMS – Result Management System</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --card: rgba(255,255,255,0.05);
+    --border: rgba(255,255,255,0.10);
+    --accent: #6c63ff;
+    --accent2: #ff6b6b;
+    --text: #e8eaed;
+    --muted: #8892a4;
+    --input-bg: rgba(255,255,255,0.07);
+    --success: #00d68f;
+  }
+
+  *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: 'Sora', sans-serif;
+    background: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    color: var(--text);
+  }
+
+  /* ── Animated background ── */
+  .bg-canvas {
+    position: fixed; inset:0; z-index:0;
+    background: radial-gradient(ellipse at 20% 50%, rgba(108,99,255,0.15) 0%, transparent 60%),
+                radial-gradient(ellipse at 80% 20%, rgba(255,107,107,0.10) 0%, transparent 50%),
+                radial-gradient(ellipse at 60% 80%, rgba(0,214,143,0.08) 0%, transparent 50%),
+                #0a0e1a;
+  }
+
+  .orb {
+    position:fixed; border-radius:50%; filter:blur(60px); animation: float 8s ease-in-out infinite; z-index:0;
+  }
+  .orb1 { width:400px; height:400px; background:rgba(108,99,255,0.18); top:-100px; left:-100px; animation-delay:0s; }
+  .orb2 { width:300px; height:300px; background:rgba(255,107,107,0.12); bottom:-80px; right:-80px; animation-delay:-3s; }
+  .orb3 { width:200px; height:200px; background:rgba(0,214,143,0.10); top:50%; right:10%; animation-delay:-5s; }
+
+  @keyframes float {
+    0%,100% { transform: translateY(0) scale(1); }
+    50%      { transform: translateY(-30px) scale(1.05); }
+  }
+
+  /* Grid overlay */
+  .grid-overlay {
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+    background-image: linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  /* ── Main Card ── */
+  .card {
+    position:relative; z-index:10;
+    width: 420px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 40px;
+    backdrop-filter: blur(20px);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5),
+                inset 0 1px 0 rgba(255,255,255,0.08);
+    animation: cardIn 0.8s cubic-bezier(0.16,1,0.3,1) both;
+  }
+
+  @keyframes cardIn {
+    from { opacity:0; transform:translateY(40px) scale(0.96); }
+    to   { opacity:1; transform:translateY(0) scale(1); }
+  }
+
+  /* Brand */
+  .brand {
+    text-align:center; margin-bottom:32px;
+    animation: fadeDown 0.6s 0.2s ease both;
+  }
+  .brand-icon {
+    width:56px; height:56px; margin:0 auto 12px;
+    background: linear-gradient(135deg,var(--accent),var(--accent2));
+    border-radius:16px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:24px;
+    box-shadow: 0 8px 24px rgba(108,99,255,0.4);
+    animation: pulse 3s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{box-shadow:0 8px 24px rgba(108,99,255,0.4)} 50%{box-shadow:0 8px 40px rgba(108,99,255,0.7)} }
+  .brand h1 { font-size:22px; font-weight:700; letter-spacing:-0.5px; }
+  .brand p  { font-size:13px; color:var(--muted); margin-top:4px; font-family:'JetBrains Mono', monospace; }
+
+  /* Tabs */
+  .tabs {
+    display:flex; gap:4px; background:rgba(255,255,255,0.04); border-radius:12px; padding:4px; margin-bottom:28px;
+    animation: fadeDown 0.6s 0.3s ease both;
+  }
+  .tab-btn {
+    flex:1; padding:10px; border:none; border-radius:9px; cursor:pointer;
+    font-family:'Sora',sans-serif; font-size:13px; font-weight:600;
+    color:var(--muted); background:transparent;
+    transition: all 0.3s ease;
+  }
+  .tab-btn.active {
+    background: linear-gradient(135deg,var(--accent),#8b5cf6);
+    color:white;
+    box-shadow: 0 4px 16px rgba(108,99,255,0.4);
+    transform: scale(1.02);
+  }
+
+  /* Form wrapper */
+  .form-wrapper { position:relative; overflow:hidden; }
+
+  .form-panel {
+    transition: all 0.5s cubic-bezier(0.16,1,0.3,1);
+    opacity:0; transform:translateX(30px); pointer-events:none; position:absolute; top:0; left:0; width:100%;
+  }
+  .form-panel.active {
+    opacity:1; transform:translateX(0); pointer-events:auto; position:relative;
+  }
+  .form-panel.slide-out {
+    opacity:0; transform:translateX(-30px);
+  }
+
+  /* Inputs */
+  .field { margin-bottom:16px; animation: fadeUp 0.5s ease both; }
+  .field label { display:block; font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:7px; }
+
+  .input-wrap { position:relative; }
+  .input-wrap .icon {
+    position:absolute; left:14px; top:50%; transform:translateY(-50%);
+    font-size:16px; color:var(--muted); pointer-events:none;
+    transition: color 0.3s;
+  }
+
+  input, select {
+    width:100%; padding:13px 14px 13px 42px;
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    border-radius:12px;
+    color: var(--text);
+    font-family:'Sora',sans-serif; font-size:14px;
+    outline:none;
+    transition: all 0.3s ease;
+  }
+  input:focus, select:focus {
+    border-color: var(--accent);
+    background: rgba(108,99,255,0.08);
+    box-shadow: 0 0 0 3px rgba(108,99,255,0.15);
+  }
+  input:focus + .focus-bar, select:focus + .focus-bar { transform: scaleX(1); }
+  input::placeholder { color:var(--muted); }
+  select option { background:#1a1f2e; color:var(--text); }
+
+  .input-wrap:hover .icon { color: var(--accent); }
+
+  /* Button */
+  .btn {
+    width:100%; padding:14px; margin-top:8px;
+    background: linear-gradient(135deg,var(--accent),#8b5cf6);
+    border:none; border-radius:12px;
+    color:white; font-family:'Sora',sans-serif; font-size:15px; font-weight:700;
+    cursor:pointer; letter-spacing:0.3px;
+    transition: all 0.3s ease;
+    position:relative; overflow:hidden;
+    box-shadow: 0 6px 20px rgba(108,99,255,0.35);
+  }
+  .btn::before {
+    content:''; position:absolute; inset:0;
+    background: linear-gradient(135deg,#8b5cf6,var(--accent));
+    opacity:0; transition:opacity 0.3s;
+  }
+  .btn:hover { transform:translateY(-2px); box-shadow:0 12px 32px rgba(108,99,255,0.5); }
+  .btn:hover::before { opacity:1; }
+  .btn:active { transform:translateY(0); }
+  .btn span { position:relative; z-index:1; }
+
+  /* Ripple */
+  .btn .ripple {
+    position:absolute; border-radius:50%;
+    background:rgba(255,255,255,0.3);
+    transform:scale(0); animation:ripple 0.6s linear;
+  }
+  @keyframes ripple { to{transform:scale(4);opacity:0;} }
+
+  /* Switch */
+  .switch-text {
+    text-align:center; margin-top:20px; font-size:13px; color:var(--muted);
+  }
+  .switch-text a { color:var(--accent); text-decoration:none; font-weight:600; cursor:pointer; transition:color 0.2s; }
+  .switch-text a:hover { color: #8b5cf6; }
+
+  /* Toast */
+  .toast {
+    position:fixed; top:24px; left:50%; transform:translateX(-50%) translateY(-100px);
+    padding:14px 24px; border-radius:12px; font-size:14px; font-weight:600;
+    z-index:9999; transition:all 0.4s cubic-bezier(0.16,1,0.3,1);
+    display:flex; align-items:center; gap:10px; min-width:280px; justify-content:center;
+    backdrop-filter:blur(10px);
+  }
+  .toast.show { transform:translateX(-50%) translateY(0); }
+  .toast.error   { background:rgba(255,107,107,0.15); border:1px solid rgba(255,107,107,0.4); color:#ff6b6b; }
+  .toast.warning { background:rgba(255,193,7,0.15);   border:1px solid rgba(255,193,7,0.4);   color:#ffc107; }
+  .toast.success { background:rgba(0,214,143,0.15);   border:1px solid rgba(0,214,143,0.4);   color:#00d68f; }
+
+  /* Stagger animations */
+  .field:nth-child(1){animation-delay:0.1s}
+  .field:nth-child(2){animation-delay:0.15s}
+  .field:nth-child(3){animation-delay:0.2s}
+  .field:nth-child(4){animation-delay:0.25s}
+  .field:nth-child(5){animation-delay:0.3s}
+
+  @keyframes fadeDown { from{opacity:0;transform:translateY(-15px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes fadeUp   { from{opacity:0;transform:translateY(10px)}  to{opacity:1;transform:translateY(0)} }
+
+  /* Particles */
+  .particle {
+    position:fixed; width:4px; height:4px; border-radius:50%;
+    background:var(--accent); opacity:0; animation: rise 6s ease-in infinite;
+    z-index:1;
+  }
+  @keyframes rise {
+    0%   { opacity:0; transform:translateY(0) scale(0); }
+    10%  { opacity:0.6; transform:scale(1); }
+    100% { opacity:0; transform:translateY(-100vh) scale(0.5); }
+  }
+
+  .form-height-login  { min-height:340px; }
+  .form-height-register { min-height:420px; }
+</style>
+</head>
+<body>
+
+<div class="bg-canvas"></div>
+<div class="grid-overlay"></div>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<!-- Particles -->
+<div id="particles"></div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Card -->
+<div class="card">
+  <div class="brand">
+    <div class="brand-icon">🎓</div>
+    <h1>Result Management</h1>
+    <p>// Academic Portal v2.0</p>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" id="tabLogin"  onclick="switchTab('login')">Sign In</button>
+    <button class="tab-btn"        id="tabReg"    onclick="switchTab('register')">Register</button>
+  </div>
+
+  <div class="form-wrapper" id="formWrapper">
+
+    <!-- ── LOGIN PANEL ── -->
+    <div class="form-panel active" id="loginPanel">
+      <form action="LoginServlet" method="post" onsubmit="handleSubmit(this)">
+        <div class="field">
+          <label>Username</label>
+          <div class="input-wrap">
+            <span class="icon">👤</span>
+            <input name="username" placeholder="Enter your username" required autocomplete="off">
+          </div>
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <div class="input-wrap">
+            <span class="icon">🔒</span>
+            <input name="password" type="password" placeholder="Enter your password" required>
+          </div>
+        </div>
+        <div class="field">
+          <label>Role</label>
+          <div class="input-wrap">
+            <span class="icon">🏷️</span>
+            <select name="role">
+              <option value="Student">Student</option>
+              <option value="Teacher">Teacher</option>
+              <option value="Admin">Admin</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="btn" onclick="addRipple(event)">
+          <span>Sign In →</span>
+        </button>
+      </form>
+      <div class="switch-text">
+        Don't have an account? <a onclick="switchTab('register')">Create one</a>
+      </div>
+    </div>
+
+    <!-- ── REGISTER PANEL ── -->
+    <div class="form-panel" id="registerPanel">
+      <form action="RegisterServlet" method="post" onsubmit="handleSubmit(this)">
+        <div class="field">
+          <label>Username</label>
+          <div class="input-wrap">
+            <span class="icon">👤</span>
+            <input name="username" placeholder="Choose a username" required autocomplete="off">
+          </div>
+        </div>
+        <div class="field">
+          <label>Email</label>
+          <div class="input-wrap">
+            <span class="icon">✉️</span>
+            <input name="email" type="email" placeholder="your@email.com" required>
+          </div>
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <div class="input-wrap">
+            <span class="icon">🔒</span>
+            <input name="password" type="password" placeholder="Create a strong password" required>
+          </div>
+        </div>
+        <div class="field">
+          <label>Role</label>
+          <div class="input-wrap">
+            <span class="icon">🏷️</span>
+            <select name="role">
+              <option value="Student">Student</option>
+              <option value="Teacher">Teacher</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="btn" onclick="addRipple(event)">
+          <span>Create Account →</span>
+        </button>
+      </form>
+      <div class="switch-text">
+        Already have an account? <a onclick="switchTab('login')">Sign in</a>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ── Tab switching ── */
+function switchTab(tab) {
+  const loginPanel = document.getElementById('loginPanel');
+  const regPanel   = document.getElementById('registerPanel');
+  const tabLogin   = document.getElementById('tabLogin');
+  const tabReg     = document.getElementById('tabReg');
+
+  if (tab === 'login') {
+    loginPanel.classList.add('active');
+    regPanel.classList.remove('active');
+    tabLogin.classList.add('active');
+    tabReg.classList.remove('active');
+  } else {
+    regPanel.classList.add('active');
+    loginPanel.classList.remove('active');
+    tabReg.classList.add('active');
+    tabLogin.classList.remove('active');
+  }
+}
+
+/* ── Ripple effect ── */
+function addRipple(e) {
+  const btn = e.currentTarget;
+  const r = document.createElement('span');
+  const d = Math.max(btn.offsetWidth, btn.offsetHeight);
+  r.className = 'ripple';
+  r.style.cssText = `width:${d}px;height:${d}px;left:${e.offsetX - d/2}px;top:${e.offsetY - d/2}px`;
+  btn.appendChild(r);
+  setTimeout(() => r.remove(), 700);
+}
+
+/* ── Submit button loading ── */
+function handleSubmit(form) {
+  const btn = form.querySelector('.btn');
+  btn.innerHTML = '<span>⏳ Please wait...</span>';
+  btn.disabled = true;
+}
+
+/* ── Toast notifications ── */
+function showToast(msg, type = 'error') {
+  const t = document.getElementById('toast');
+  const icons = { error:'❌', warning:'⚠️', success:'✅' };
+  t.innerHTML = `${icons[type]} ${msg}`;
+  t.className = `toast ${type} show`;
+  setTimeout(() => t.classList.remove('show'), 4000);
+}
+
+/* ── URL message handling ── */
+const params = new URLSearchParams(window.location.search);
+const msg = params.get('msg');
+const tab = params.get('tab');
+
+if (tab === 'register') switchTab('register');
+
+if (msg === 'invalid')    showToast('Invalid username or password', 'error');
+if (msg === 'pending')    showToast('Account pending admin approval ⏳', 'warning');
+if (msg === 'registered') { showToast('Registered! Wait for admin approval.', 'warning'); switchTab('login'); }
+if (msg === 'success')    { showToast('Registration successful! You can login.', 'success'); switchTab('login'); }
+if (msg === 'logout')     showToast('Logged out successfully 👋', 'success');
+
+/* ── Particle system ── */
+(function createParticles() {
+  const container = document.getElementById('particles');
+  for (let i = 0; i < 20; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.left = Math.random() * 100 + 'vw';
+    p.style.bottom = '-10px';
+    p.style.animationDelay = Math.random() * 6 + 's';
+    p.style.animationDuration = (4 + Math.random() * 4) + 's';
+    p.style.background = Math.random() > 0.5 ? 'var(--accent)' : 'var(--accent2)';
+    p.style.width = p.style.height = (2 + Math.random() * 4) + 'px';
+    container.appendChild(p);
+  }
+})();
+</script>
+</body>
+</html>
